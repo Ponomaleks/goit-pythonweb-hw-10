@@ -32,28 +32,34 @@ class ContactService:
                 "Contact with this email already exists"
             ) from exc
 
-    async def _get_by_id_or_raise(self, contact_id: int):
+    async def _get_by_id_or_raise(self, user_id: int, contact_id: int):
         """Fetch contact by ID or raise ContactNotFoundError."""
-        contact = await self.repository.get_contact_by_id(contact_id)
+        contact = await self.repository.get_contact_by_id(contact_id, user_id)
         if not contact:
             raise ContactNotFoundError(f"Contact with id {contact_id} not found")
         return contact
 
     async def _ensure_email_is_available(
-        self, email: str, *, exclude_contact_id: int | None = None
+        self,
+        user_id: int,
+        email: str,
+        *,
+        exclude_contact_id: int | None = None,
     ) -> None:
         """Raise if another contact already uses the given email."""
 
-        existing_contact = await self.repository.get_contact_by_email(email)
+        existing_contact = await self.repository.get_contact_by_email(email, user_id)
         if existing_contact and existing_contact.id != exclude_contact_id:
             raise ContactAlreadyExistsError("Contact with this email already exists")
 
-    async def create_contact(self, contact_in: ContactCreate) -> ContactResponse:
+    async def create_contact(
+        self, user_id: int, contact_in: ContactCreate
+    ) -> ContactResponse:
         """Validate and create a new contact."""
 
         try:
-            await self._ensure_email_is_available(contact_in.email)
-            contact = await self.repository.create_contact(contact_in)
+            await self._ensure_email_is_available(user_id, contact_in.email)
+            contact = await self.repository.create_contact(contact_in, user_id)
             await self._commit_and_refresh(contact)
         except IntegrityError as exc:
             await self.session.rollback()
@@ -62,35 +68,37 @@ class ContactService:
             ) from exc
         return ContactResponse.model_validate(contact)
 
-    async def get_contact(self, contact_id: int) -> ContactResponse:
+    async def get_contact(self, user_id: int, contact_id: int) -> ContactResponse:
         """Return a single contact or raise a not-found error."""
 
-        contact = await self._get_by_id_or_raise(contact_id)
+        contact = await self._get_by_id_or_raise(user_id, contact_id)
         return ContactResponse.model_validate(contact)
 
     async def list_contacts(
-        self, skip: int = 0, limit: int = 10
+        self, user_id: int, skip: int = 0, limit: int = 10
     ) -> list[ContactResponse]:
         """Return the current contacts collection with pagination."""
 
-        contacts = await self.repository.get_contacts_list(skip, limit)
+        contacts = await self.repository.get_contacts_list(user_id, skip, limit)
         return [ContactResponse.model_validate(contact) for contact in contacts]
 
-    async def search_contacts(self, query: ContactSearchQuery) -> list[ContactResponse]:
+    async def search_contacts(
+        self, user_id: int, query: ContactSearchQuery
+    ) -> list[ContactResponse]:
         """Return contacts matching the requested query parameters."""
 
-        contacts = await self.repository.search_contact(query)
+        contacts = await self.repository.search_contact(user_id, query)
         return [ContactResponse.model_validate(contact) for contact in contacts]
 
     async def update_contact(
-        self, contact_id: int, contact_in: ContactCreate
+        self, user_id: int, contact_id: int, contact_in: ContactCreate
     ) -> ContactResponse:
         """Replace an existing contact using a complete payload."""
 
-        contact = await self._get_by_id_or_raise(contact_id)
+        contact = await self._get_by_id_or_raise(user_id, contact_id)
         try:
             await self._ensure_email_is_available(
-                contact_in.email, exclude_contact_id=contact_id
+                user_id, contact_in.email, exclude_contact_id=contact_id
             )
             contact = await self.repository.replace_contact(contact, contact_in)
             await self._commit_and_refresh(contact)
@@ -102,17 +110,17 @@ class ContactService:
         return ContactResponse.model_validate(contact)
 
     async def patch_contact(
-        self, contact_id: int, contact_in: ContactUpdate
+        self, user_id: int, contact_id: int, contact_in: ContactUpdate
     ) -> ContactResponse:
         """Partially update an existing contact."""
 
-        contact = await self._get_by_id_or_raise(contact_id)
+        contact = await self._get_by_id_or_raise(user_id, contact_id)
         try:
             update_data = contact_in.model_dump(exclude_unset=True)
             email = update_data.get("email")
             if email is not None:
                 await self._ensure_email_is_available(
-                    email, exclude_contact_id=contact_id
+                    user_id, email, exclude_contact_id=contact_id
                 )
             contact = await self.repository.patch_contact(contact, contact_in)
             await self._commit_and_refresh(contact)
@@ -123,19 +131,19 @@ class ContactService:
             ) from exc
         return ContactResponse.model_validate(contact)
 
-    async def delete_contact(self, contact_id: int) -> None:
+    async def delete_contact(self, user_id: int, contact_id: int) -> None:
         """Delete an existing contact or raise a not-found error."""
 
-        contact = await self._get_by_id_or_raise(contact_id)
+        contact = await self._get_by_id_or_raise(user_id, contact_id)
         await self.repository.delete_contact(contact)
         await self.session.commit()
 
     async def get_upcoming_birthdays(
-        self, days: int = 7
+        self, user_id: int, days: int = 7
     ) -> list[UpcomingBirthdayResponse]:
         """Return the contacts whose birthdays are within the next 7 days."""
 
-        contacts = await self.repository.get_upcoming_birthdays(days)
+        contacts = await self.repository.get_upcoming_birthdays(user_id, days)
         return [
             UpcomingBirthdayResponse.model_validate(contact) for contact in contacts
         ]

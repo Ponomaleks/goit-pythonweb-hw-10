@@ -15,27 +15,33 @@ class ContactRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def create_contact(self, contact_in: ContactCreate) -> Contact:
+    async def create_contact(self, contact_in: ContactCreate, user_id: int) -> Contact:
         """Create a Contact ORM object, add to session, and flush (sync without commit)."""
 
-        contact = Contact(**contact_in.model_dump())
+        contact = Contact(**contact_in.model_dump(), user_id=user_id)
         self.session.add(contact)
         await self.session.flush()
         return contact
 
-    async def get_contact_by_id(self, contact_id: int) -> Contact | None:
+    async def get_contact_by_id(self, contact_id: int, user_id: int) -> Contact | None:
         """Return a contact by primary key or `None` if it does not exist."""
 
-        return await self.session.get(Contact, contact_id)
-
-    async def get_contact_by_email(self, email: str) -> Contact | None:
-        """Return a contact by email or `None` if it does not exist."""
-
-        stmt = select(Contact).where(Contact.email == email)
+        stmt = select(Contact).where(
+            Contact.id == contact_id, Contact.user_id == user_id
+        )
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def get_contacts_list(self, skip: int = 0, limit: int = 10) -> list[Contact]:
+    async def get_contact_by_email(self, email: str, user_id: int) -> Contact | None:
+        """Return a contact by email or `None` if it does not exist."""
+
+        stmt = select(Contact).where(Contact.email == email, Contact.user_id == user_id)
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def get_contacts_list(
+        self, user_id: int, skip: int = 0, limit: int = 10
+    ) -> list[Contact]:
         """Return a paginated list of contacts ordered by creation time or name."""
 
         # Apply pagination constraints: skip >= 0, 1 <= limit <= 100
@@ -44,6 +50,7 @@ class ContactRepository:
 
         stmt = (
             select(Contact)
+            .where(Contact.user_id == user_id)
             .offset(skip)
             .limit(limit)
             .order_by(Contact.created_at.desc())
@@ -51,7 +58,9 @@ class ContactRepository:
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
-    async def search_contact(self, query: ContactSearchQuery) -> list[Contact]:
+    async def search_contact(
+        self, user_id: int, query: ContactSearchQuery
+    ) -> list[Contact]:
         """Return contacts filtered by first name, last name, or email (OR logic)."""
 
         filters = []
@@ -62,7 +71,7 @@ class ContactRepository:
         if query.email:
             filters.append(Contact.email.ilike(f"%{query.email}%"))
 
-        stmt = select(Contact)
+        stmt = select(Contact).where(Contact.user_id == user_id)
         if filters:
             # Use OR logic: match ANY filter, not ALL.
             stmt = stmt.where(or_(*filters))
@@ -99,7 +108,9 @@ class ContactRepository:
         await self.session.delete(contact)
         await self.session.flush()
 
-    async def get_upcoming_birthdays(self, days: int = 7) -> list[Contact]:
+    async def get_upcoming_birthdays(
+        self, user_id: int, days: int = 7
+    ) -> list[Contact]:
         """Return contacts whose birthday falls within the next N days."""
 
         today = date.today()
@@ -118,6 +129,10 @@ class ContactRepository:
             # Year boundary case, e.g. Dec -> Jan.
             condition = or_(birthday_mmdd >= start_mmdd, birthday_mmdd <= end_mmdd)
 
-        stmt = select(Contact).where(condition).order_by(Contact.birthday.asc())
+        stmt = (
+            select(Contact)
+            .where(Contact.user_id == user_id, condition)
+            .order_by(Contact.birthday.asc())
+        )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())

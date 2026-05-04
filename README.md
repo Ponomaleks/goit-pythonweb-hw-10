@@ -63,17 +63,15 @@ docs/
 Use project root as the working directory.
 
 ```bash
-python -m venv .venv
-source .venv/Scripts/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+pip install pipenv
+pipenv install --dev
 cp .env.example .env
 ```
 
 Set a valid `DATABASE_URL` in `.env`, then run migrations:
 
 ```bash
-alembic upgrade head
+pipenv run alembic upgrade head
 ```
 
 ## Run
@@ -81,13 +79,13 @@ alembic upgrade head
 Two equivalent options:
 
 ```bash
-python -m app.main
+pipenv run python -m app.main
 ```
 
 or
 
 ```bash
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+pipenv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 ## API Docs
