@@ -43,6 +43,7 @@ slowapi = "*"
 cloudinary = "*"
 fastapi-mail = "*"
 jinja2 = "*"
+python-multipart = "*"
 
 [dev-packages]
 pytest = "*"

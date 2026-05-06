@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     smtp_port: int | None = 1025
     smtp_user: str | None = None
     smtp_password: str | None = None
+
     # FastAPI-Mail compatible settings
     mail_server: str | None = None
     mail_port: int | None = None

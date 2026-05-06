@@ -1,21 +1,26 @@
 # Contacts API
 
-Async REST API for contact management built with FastAPI, SQLAlchemy 2.x, PostgreSQL, Alembic, and Pydantic v2.
+Async REST API for contact management built with FastAPI, SQLAlchemy 2.x, PostgreSQL, Alembic, Pydantic v2, JWT auth, FastAPI-Mail, SlowAPI, and Cloudinary.
 
-## Implemented Features
+## What is implemented
 
-- Async CRUD endpoints for contacts.
-- Search endpoint with OR semantics across first name, last name, and email.
-- Upcoming birthdays endpoint for a configurable date window.
-- Proper HTTP semantics for updates:
-  - `PUT` for full resource replacement.
-  - `PATCH` for partial updates.
-- Database-level unique email with API-level conflict handling (`409 Conflict`).
-- Layered architecture: API -> Service -> Repository -> DB/ORM.
-- Alembic migration support with a created `contacts` table.
+- JWT-based authentication with signup, login, and current-user profile access.
+- Email verification flow with verification and resend endpoints.
+- User-scoped contacts: each contact belongs to exactly one user.
+- Search, upcoming birthdays, full update, partial update, and delete for contacts.
+- Rate limiting on `GET /api/v1/users/me`.
+- Default avatar generation with Gravatar and manual avatar replacement via Cloudinary.
+- CORS configuration from environment variables.
+- Docker Compose setup with automatic Alembic migration on API startup.
 
 ## API Endpoints
 
+- `POST /api/v1/auth/signup`
+- `POST /api/v1/auth/login`
+- `GET /api/v1/auth/verify`
+- `POST /api/v1/auth/resend-verification`
+- `GET /api/v1/users/me`
+- `PATCH /api/v1/users/me/avatar`
 - `POST /api/v1/contacts`
 - `GET /api/v1/contacts`
 - `GET /api/v1/contacts/search`
@@ -32,43 +37,49 @@ Async REST API for contact management built with FastAPI, SQLAlchemy 2.x, Postgr
 app/
   main.py
   api/
+    dependencies.py
     v1/
       endpoints/
+        auth.py
         contacts.py
+        users.py
   config/
     config.py
+  core/
+    limiter.py
   db/
     base.py
     session.py
     dependencies.py
   models/
     contact.py
-  schemas/
-    contact.py
+    user.py
   repositories/
     contact.py
-  services/
+    user.py
+  schemas/
     contact.py
+    user.py
+  services/
+    auth.py
+    avatar.py
+    contact.py
+    mailer.py
   exceptions.py
 migrations/
-  env.py
-  versions/
 docs/
-  architecture.md
-  MIGRATION_GUIDE.md
 ```
 
 ## Setup
 
-Use project root as the working directory.
-
 ```bash
-pip install pipenv
 pipenv install --dev
 cp .env.example .env
 ```
 
-Set a valid `DATABASE_URL` in `.env`, then run migrations:
+Copy `.env.example` to `.env`, then fill in the values for your environment.
+
+After that, run migrations:
 
 ```bash
 pipenv run alembic upgrade head
@@ -76,13 +87,13 @@ pipenv run alembic upgrade head
 
 ## Run
 
-Two equivalent options:
+Docker Compose:
 
 ```bash
-pipenv run python -m app.main
+docker compose up --build
 ```
 
-or
+Local development:
 
 ```bash
 pipenv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
@@ -90,11 +101,12 @@ pipenv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 ## API Docs
 
-- Swagger UI: `http://127.0.0.1:8000/api/v1/docs`
-- ReDoc: `http://127.0.0.1:8000/api/v1/redoc`
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- ReDoc: `http://127.0.0.1:8000/redoc`
 
-## Error Handling
+## Notes
 
-- `404 Not Found` for missing contacts.
-- `409 Conflict` for duplicate email.
-- `400 Bad Request` for application-level validation errors.
+- Login uses `OAuth2PasswordRequestForm`, so Swagger UI sends `application/x-www-form-urlencoded` with `username` and `password` fields.
+- POST create endpoints return `201 Created`.
+- Access tokens are JWTs with an expiration time and are not stored in the database.
+- Environment secrets live in `.env`, which is created from `.env.example`.

@@ -26,7 +26,6 @@ alembic.ini      # Alembic CLI configuration
 ### 1. Ensure environment is configured
 
 ```bash
-cp .env.example .env
 cat .env | grep DATABASE_URL
 ```
 
@@ -41,9 +40,9 @@ DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/contacts_db
 Using Docker (example):
 
 ```bash
-docker ps | grep postgres
-# If not running:
-docker run --name contacts-db -e POSTGRES_DB=contacts_db -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:latest
+docker compose ps
+# If the database is not running, start the stack from the project root:
+docker compose up -d
 ```
 
 ### 3. Generate a migration

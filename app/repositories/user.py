@@ -12,10 +12,19 @@ class UserRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def create_user(self, email: str, hashed_password: str) -> User:
+    async def create_user(
+        self,
+        email: str,
+        hashed_password: str,
+        avatar_url: str | None = None,
+    ) -> User:
         """Create a user ORM object, add to session, and flush."""
 
-        user = User(email=email, hashed_password=hashed_password)
+        user = User(
+            email=email,
+            hashed_password=hashed_password,
+            avatar_url=avatar_url,
+        )
         self.session.add(user)
         await self.session.flush()
         return user
@@ -39,6 +48,17 @@ class UserRepository:
         if user is None:
             return None
         user.is_verified = True
+        self.session.add(user)
+        await self.session.flush()
+        return user
+
+    async def update_avatar_url(self, user_id: int, avatar_url: str) -> User | None:
+        """Update a user's avatar URL and return the updated user or `None`."""
+
+        user = await self.get_user_by_id(user_id)
+        if user is None:
+            return None
+        user.avatar_url = avatar_url
         self.session.add(user)
         await self.session.flush()
         return user

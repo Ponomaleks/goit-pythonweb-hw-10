@@ -1,14 +1,18 @@
 """HTTP endpoints for authentication resources."""
 
-from fastapi import APIRouter, Depends, status, BackgroundTasks, Request
+from fastapi import APIRouter, Depends, status, BackgroundTasks, Request, HTTPException
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.dependencies import get_db
-from app.schemas.user import TokenResponse, UserCreate, UserLogin, UserResponse
+from app.schemas.user import (
+    EmailRequest,
+    TokenResponse,
+    UserCreate,
+    UserLogin,
+    UserResponse,
+)
 from app.services.auth import AuthService
-from fastapi import BackgroundTasks, HTTPException
-from app.schemas.user import UserResponse
-from app.exceptions import InvalidTokenError
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -45,11 +49,13 @@ async def signup(
     summary="Authenticate a user",
 )
 async def login(
-    user_in: UserLogin, session: AsyncSession = Depends(get_db)
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    session: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
     """Authenticate a user and return an access token."""
 
     service = AuthService(session)
+    user_in = UserLogin(email=form_data.username, password=form_data.password)
     return await service.login_user(user_in)
 
 
@@ -65,7 +71,7 @@ async def verify_email(
 
 @router.post("/resend-verification", summary="Resend verification email")
 async def resend_verification(
-    email: str,
+    email_request: EmailRequest,
     background_tasks: BackgroundTasks,
     request: Request,
     session: AsyncSession = Depends(get_db),
@@ -73,7 +79,7 @@ async def resend_verification(
     """Resend the verification email to the provided address (if the user exists)."""
 
     repo = AuthService(session).repository
-    user = await repo.get_user_by_email(email)
+    user = await repo.get_user_by_email(email_request.email)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     if user.is_verified:

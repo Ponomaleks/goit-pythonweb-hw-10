@@ -1,10 +1,10 @@
 """Business logic for authentication operations."""
 
-from datetime import UTC, datetime, timedelta
+import bcrypt
 
+from datetime import UTC, datetime, timedelta
 from jose import jwt
 from jose.exceptions import JWTError
-from passlib.context import CryptContext
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,21 +16,20 @@ from app.exceptions import (
 )
 from app.repositories.user import UserRepository
 from app.schemas.user import TokenResponse, UserCreate, UserLogin, UserResponse
+from app.services.avatar import build_gravatar_url
 from app.services.mailer import send_verification_email as send_verification_email_async
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def hash_password(password: str) -> str:
-    """Return a secure hash for a raw password."""
+    pwd_bytes = password.encode("utf-8")
+    salt = bcrypt.gensalt()
+    return bcrypt.hashpw(pwd_bytes, salt).decode("utf-8")
 
-    return pwd_context.hash(password)
 
-
-def verify_password(password: str, hashed_password: str) -> bool:
-    """Compare a raw password with a stored hash."""
-
-    return pwd_context.verify(password, hashed_password)
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    return bcrypt.checkpw(
+        plain_password.encode("utf-8"), hashed_password.encode("utf-8")
+    )
 
 
 def create_access_token(subject: str) -> str:
@@ -113,6 +112,7 @@ class AuthService:
             user = await self.repository.create_user(
                 email=user_in.email,
                 hashed_password=hash_password(user_in.password),
+                avatar_url=build_gravatar_url(user_in.email),
             )
             await self._commit_and_refresh(user)
         except IntegrityError as exc:
@@ -123,8 +123,9 @@ class AuthService:
     async def send_verification_email(self, user, host: str) -> None:
         """Generate a verification token and send it to the user's email using fastapi-mail."""
 
-        token = create_email_verification_token(str(user.id))
+        token = create_email_verification_token(user.email)
         settings = get_settings()
+        host = host.rstrip("/")  # Remove trailing slash from request.base_url
         verify_path = f"{settings.api_v1_prefix}/auth/verify?token={token}"
         link = f"{host}{verify_path}"
 
@@ -137,18 +138,13 @@ class AuthService:
         """Verify the email using the provided token and mark the user verified."""
 
         try:
-            subject = decode_email_verification_token(token)
+            email = decode_email_verification_token(token)
         except JWTError:
             raise InvalidCredentialsError("Invalid or expired verification token")
 
-        try:
-            user_id = int(subject)
-        except (ValueError, TypeError):
-            raise InvalidCredentialsError("Invalid user ID in verification token")
-
-        user = await self.repository.get_user_by_id(user_id)
+        user = await self.repository.get_user_by_email(email)
         if user is None:
-            raise UserNotFoundError()
+            raise UserNotFoundError("User not found or email does not match token")
 
         # Skip commit if already verified
         if user.is_verified:
