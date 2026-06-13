@@ -106,9 +106,11 @@ docs/
 - Access tokens are JWTs with an expiration time and are not stored in the database.
 - Contacts belong to a single user via `user_id`.
 - Contact email uniqueness is enforced per user.
+- Login is allowed only after the user's email is verified.
 - Search supports first name, last name, and email with OR matching.
 - `GET /api/v1/users/me` is rate-limited.
 - Default avatars are generated from Gravatar; uploaded avatars replace `avatar_url` via Cloudinary.
+- `CORS_ALLOWED_ORIGINS` may be provided as either a JSON array string or a comma-separated list.
 
 ## Error Handling Model
 

@@ -1,5 +1,6 @@
 """Application settings loaded from environment variables."""
 
+import json
 import os
 from functools import lru_cache
 from typing import Any, Literal
@@ -65,9 +66,27 @@ class Settings(BaseSettings):
     def parse_cors_allowed_origins(cls, value: Any) -> list[str]:
         if value is None:
             return []
+
+        if isinstance(value, (list, tuple, set)):
+            return cls._clean_list(value)
+
         if isinstance(value, str):
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
-        return value
+            stripped = value.strip()
+
+            if stripped.startswith("["):
+                try:
+                    parsed = json.loads(stripped)
+                    if isinstance(parsed, list):
+                        return cls._clean_list(parsed)
+                except json.JSONDecodeError:
+                    raise ValueError("Invalid JSON format for cors_allowed_origins")
+                if isinstance(parsed, list):
+                    return [
+                        str(origin).strip() for origin in parsed if str(origin).strip()
+                    ]
+            return cls._clean_list(value.split(","))
+
+        raise TypeError(f"Unsupported type: {type(value)}")
 
     model_config = SettingsConfigDict(
         frozen=True,
@@ -75,6 +94,14 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @staticmethod
+    def _clean_list(items: Any) -> list[str]:
+        return [
+            str(item).strip()
+            for item in items
+            if item is not None and str(item).strip()
+        ]
 
 
 @lru_cache(maxsize=1)

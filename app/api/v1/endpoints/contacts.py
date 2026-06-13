@@ -71,6 +71,22 @@ async def search_contacts(
 
 
 @router.get(
+    "/birthdays/upcoming",
+    response_model=list[UpcomingBirthdayResponse],
+    status_code=status.HTTP_200_OK,
+    summary="Get upcoming birthdays",
+)
+async def get_upcoming_birthdays(
+    days: int = Query(7, ge=1, le=365, description="Number of days to look ahead"),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> list[UpcomingBirthdayResponse]:
+    """Return contacts whose birthdays fall within the next N days."""
+    service = ContactService(session)
+    return await service.get_upcoming_birthdays(current_user.id, days)
+
+
+@router.get(
     "/{contact_id}",
     response_model=ContactResponse,
     status_code=status.HTTP_200_OK,
@@ -133,19 +149,3 @@ async def delete_contact(
     """Delete a contact by its ID."""
     service = ContactService(session)
     await service.delete_contact(current_user.id, contact_id)
-
-
-@router.get(
-    "/birthdays/upcoming",
-    response_model=list[UpcomingBirthdayResponse],
-    status_code=status.HTTP_200_OK,
-    summary="Get upcoming birthdays",
-)
-async def get_upcoming_birthdays(
-    days: int = Query(7, ge=1, le=365, description="Number of days to look ahead"),
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
-) -> list[UpcomingBirthdayResponse]:
-    """Return contacts whose birthdays fall within the next N days."""
-    service = ContactService(session)
-    return await service.get_upcoming_birthdays(current_user.id, days)

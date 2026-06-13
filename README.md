@@ -73,17 +73,10 @@ docs/
 ## Setup
 
 ```bash
-pipenv install --dev
 cp .env.example .env
 ```
 
 Copy `.env.example` to `.env`, then fill in the values for your environment.
-
-After that, run migrations:
-
-```bash
-pipenv run alembic upgrade head
-```
 
 ## Run
 
@@ -95,10 +88,6 @@ docker compose up --build
 
 Local development:
 
-```bash
-pipenv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
 ## API Docs
 
 - Swagger UI: `http://127.0.0.1:8000/docs`
@@ -107,6 +96,8 @@ pipenv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ## Notes
 
 - Login uses `OAuth2PasswordRequestForm`, so Swagger UI sends `application/x-www-form-urlencoded` with `username` and `password` fields.
+- Login requires a verified email address.
 - POST create endpoints return `201 Created`.
 - Access tokens are JWTs with an expiration time and are not stored in the database.
 - Environment secrets live in `.env`, which is created from `.env.example`.
+- `CORS_ALLOWED_ORIGINS` accepts either a JSON-style list or a comma-separated string.

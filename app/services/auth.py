@@ -160,6 +160,8 @@ class AuthService:
         user = await self.repository.get_user_by_email(user_in.email)
         if user is None or not verify_password(user_in.password, user.hashed_password):
             raise InvalidCredentialsError("Invalid email or password")
+        if not user.is_verified:
+            raise InvalidCredentialsError("Email address is not verified")
 
         access_token = create_access_token(subject=user.email)
         return TokenResponse(access_token=access_token)
